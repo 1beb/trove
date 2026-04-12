@@ -1,22 +1,22 @@
-# trove-sync Design Spec
+# trove Design Spec
 
 ## Context
 
-AI coding assistants (Claude Code, OpenCode, etc.) store conversations, settings, and usage data locally with zero cross-device sync, search, or analytics capability. For users working across multiple machines (e.g., via SSH/VPN), there's no way to find past conversations, resume sessions from another device, understand usage patterns, or share a working setup with others. This project builds `trove-sync` -- a Python CLI tool that centralizes, indexes, and analyzes AI coding assistant data across machines. V1 targets Claude Code's `~/.claude/` data format, with OpenCode support planned.
+AI coding assistants (Claude Code, OpenCode, etc.) store conversations, settings, and usage data locally with zero cross-device sync, search, or analytics capability. For users working across multiple machines (e.g., via SSH/VPN), there's no way to find past conversations, resume sessions from another device, understand usage patterns, or share a working setup with others. This project builds `trove` -- a Python CLI tool that centralizes, indexes, and analyzes AI coding assistant data across machines. V1 targets Claude Code's `~/.claude/` data format, with OpenCode support planned.
 
 ## Architecture: Monolithic CLI
 
-A single `trove-sync` Python package installed via `pipx`. SQLite as the sole data store. SSH/rsync for sync. Prometheus metrics endpoint for LGTM integration.
+A single `trove` Python package installed via `pipx`. SQLite as the sole data store. SSH/rsync for sync. Prometheus metrics endpoint for LGTM integration.
 
 ### Project Structure
 
 ```
-trove-sync/
+trove/
     pyproject.toml
     .env.example
     config.toml
     src/
-        trove_sync/
+        trove/
             __init__.py
             cli.py              # Click CLI entrypoint
             config.py           # .env + config.toml loading
@@ -36,9 +36,9 @@ trove-sync/
             sync-health.json
             plan-value.json
     systemd/
-        trove-sync-pull.timer
-        trove-sync-pull.service
-        trove-sync-metrics.service
+        trove-pull.timer
+        trove-pull.service
+        trove-metrics.service
     tests/
 ```
 
@@ -114,11 +114,11 @@ On user lines, `message.content` can be a plain string or an array with `tool_re
 
 **`.env`** (gitignored, per-installation, minimal):
 ```bash
-TROVE_SYNC_SELF=desktop
-# TROVE_SYNC_LOKI_URL=http://loki-host:3100
+TROVE_SELF=desktop
+# TROVE_LOKI_URL=http://loki-host:3100
 ```
 
-**`config.toml`** (checked in as defaults in repo; user's copy lives at `~/.trove-sync/config.toml`, created by `trove-sync init`):
+**`config.toml`** (checked in as defaults in repo; user's copy lives at `~/.trove/config.toml`, created by `trove init`):
 ```toml
 [sync]
 interval_minutes = 15
@@ -149,17 +149,17 @@ snippet_length = 200
 
 **`.env.example`** (checked in, template):
 ```bash
-TROVE_SYNC_SELF=mymachine
-# TROVE_SYNC_LOKI_URL=http://loki-host:3100
+TROVE_SELF=mymachine
+# TROVE_LOKI_URL=http://loki-host:3100
 ```
 
 ### Data Directory
 
 ```
-~/.trove-sync/
+~/.trove/
     config.toml
     .env
-    db/trove-sync.db
+    db/trove.db
     ingest/{hostname}/projects/    # rsync'd JSONL from each machine
     ingest/{hostname}/sessions/    # rsync'd session metadata
     profiles/                      # exported profile bundles
@@ -316,38 +316,38 @@ ORDER BY timestamp;
 ### CLI Commands
 
 ```
-trove-sync init                          # create ~/.trove-sync/, init DB, prompt for .env
-trove-sync pull                          # rsync from all remotes + ingest + ccusage fetch
-trove-sync ingest                        # parse local ~/.claude/ into SQLite (no network)
-trove-sync search "query"                # FTS5 search
-trove-sync search "query" --machine X    # filter by machine
-trove-sync search "query" --project X    # filter by project
-trove-sync search "query" --after DATE   # filter by date
-trove-sync search "query" --role assistant  # filter by role
-trove-sync resume                        # list recent sessions with resume commands
-trove-sync resume --machine X            # filter
-trove-sync resume --search "term"        # find sessions by content
-trove-sync stats                         # show usage summary (ccusage-like)
-trove-sync stats --weekly                # weekly aggregation
-trove-sync stats --monthly               # monthly aggregation
-trove-sync stats --limits                # show usage limit history + value analysis
-trove-sync profile export NAME           # export settings+plugins+hooks as bundle
-trove-sync profile import BUNDLE         # install a profile bundle
-trove-sync profile import --dry-run B    # preview changes
-trove-sync profile diff BUNDLE           # diff against current setup
-trove-sync serve                         # start Prometheus metrics endpoint
-trove-sync install-systemd               # install timer + metrics service
-trove-sync usage                         # scrape current usage limits, store snapshot
+trove init                          # create ~/.trove/, init DB, prompt for .env
+trove pull                          # rsync from all remotes + ingest + ccusage fetch
+trove ingest                        # parse local ~/.claude/ into SQLite (no network)
+trove search "query"                # FTS5 search
+trove search "query" --machine X    # filter by machine
+trove search "query" --project X    # filter by project
+trove search "query" --after DATE   # filter by date
+trove search "query" --role assistant  # filter by role
+trove resume                        # list recent sessions with resume commands
+trove resume --machine X            # filter
+trove resume --search "term"        # find sessions by content
+trove stats                         # show usage summary (ccusage-like)
+trove stats --weekly                # weekly aggregation
+trove stats --monthly               # monthly aggregation
+trove stats --limits                # show usage limit history + value analysis
+trove profile export NAME           # export settings+plugins+hooks as bundle
+trove profile import BUNDLE         # install a profile bundle
+trove profile import --dry-run B    # preview changes
+trove profile diff BUNDLE           # diff against current setup
+trove serve                         # start Prometheus metrics endpoint
+trove install-systemd               # install timer + metrics service
+trove usage                         # scrape current usage limits, store snapshot
 ```
 
-### Sync Flow (`trove-sync pull`)
+### Sync Flow (`trove pull`)
 
 1. For each remote machine in `config.toml` (except self):
-   - `rsync -az --append {user}@{host}:{claude_dir}/projects/ ~/.trove-sync/ingest/{name}/projects/`
-   - `rsync -az {user}@{host}:{claude_dir}/sessions/ ~/.trove-sync/ingest/{name}/sessions/`
+   - `rsync -az --append {user}@{host}:{claude_dir}/projects/ ~/.trove/ingest/{name}/projects/`
+   - `rsync -az {user}@{host}:{claude_dir}/sessions/ ~/.trove/ingest/{name}/sessions/`
    - `ssh {user}@{host} "npx ccusage daily --json --breakdown --since {last_sync_date}"` -- capture output
 2. Ingest local `~/.claude/projects/` and `~/.claude/sessions/` (own machine, no network)
-3. Ingest all `~/.trove-sync/ingest/{hostname}/` directories
+3. Ingest all `~/.trove/ingest/{hostname}/` directories
 4. Upsert ccusage JSON into `ccusage_daily` table
 5. Scrape usage limits if available, store in `usage_limits`
 6. Push sync event log to Loki (if configured)
@@ -355,7 +355,7 @@ trove-sync usage                         # scrape current usage limits, store sn
 
 ### Ingest Logic
 
-1. Walk `~/.claude/projects/` (or `~/.trove-sync/ingest/{hostname}/projects/` for remotes) -- each subdirectory name is an encoded CWD
+1. Walk `~/.claude/projects/` (or `~/.trove/ingest/{hostname}/projects/` for remotes) -- each subdirectory name is an encoded CWD
 2. Decode directory name: strip leading `-`, replace remaining `-` with `/` (caveat: ambiguous for paths with real dashes -- store raw encoded name alongside decoded path)
 3. Each `.jsonl` file's stem is the session UUID -- use this as `session_id`
 4. Check `_ingest_state` for `last_offset` on this file path; seek to offset
@@ -391,14 +391,14 @@ trove-sync usage                         # scrape current usage limits, store sn
 
 ### Profiles
 
-**Export** (`trove-sync profile export NAME`):
+**Export** (`trove profile export NAME`):
 - Reads `~/.claude/settings.json` (strips `permissions` block)
 - Reads `~/.claude/CLAUDE.md`
 - Reads hook configs from `~/.claude/settings.json` hooks section
 - Reads `~/.claude/plugins/installed_plugins.json` -- extracts marketplace + plugin name + version (not the code). Skip gracefully if file absent.
 - Packages into `NAME.trove-profile.tar.gz` with a `manifest.json`
 
-**Import** (`trove-sync profile import BUNDLE`):
+**Import** (`trove profile import BUNDLE`):
 - Extracts bundle, reads manifest
 - Merges settings.json (additive, shows conflicts)
 - Copies CLAUDE.md (prompts if exists)
@@ -408,19 +408,19 @@ trove-sync usage                         # scrape current usage limits, store sn
 
 ### Observability
 
-**Prometheus metrics** (served by `trove-sync serve` on configurable port):
-- `trove_sync_sessions_total{machine}` -- gauge
-- `trove_sync_messages_total{machine, role}` -- gauge
-- `trove_sync_tokens_total{machine, model, type}` -- gauge
-- `trove_sync_cost_usd_total{machine}` -- gauge
-- `trove_sync_usage_weekly_pct{machine}` -- gauge
-- `trove_sync_last_sync_timestamp{machine}` -- gauge
-- `trove_sync_session_duration_seconds` -- histogram
-- `trove_sync_session_messages` -- histogram
-- `trove_sync_tool_calls_total{tool_name, machine}` -- gauge
-- `trove_sync_tokens_per_session{model}` -- histogram
-- `trove_sync_cache_hit_ratio{model, machine}` -- gauge (cache_read / (input + cache_read))
-- `trove_sync_messages_by_entrypoint{entrypoint, machine}` -- gauge
+**Prometheus metrics** (served by `trove serve` on configurable port):
+- `trove_sessions_total{machine}` -- gauge
+- `trove_messages_total{machine, role}` -- gauge
+- `trove_tokens_total{machine, model, type}` -- gauge
+- `trove_cost_usd_total{machine}` -- gauge
+- `trove_usage_weekly_pct{machine}` -- gauge
+- `trove_last_sync_timestamp{machine}` -- gauge
+- `trove_session_duration_seconds` -- histogram
+- `trove_session_messages` -- histogram
+- `trove_tool_calls_total{tool_name, machine}` -- gauge
+- `trove_tokens_per_session{model}` -- histogram
+- `trove_cache_hit_ratio{model, machine}` -- gauge (cache_read / (input + cache_read))
+- `trove_messages_by_entrypoint{entrypoint, machine}` -- gauge
 
 **Loki**: sync events, errors, ingest stats pushed via HTTP POST to `/loki/api/v1/push`.
 
@@ -436,7 +436,7 @@ trove-sync usage                         # scrape current usage limits, store sn
 
 ```toml
 [project]
-name = "trove-sync"
+name = "trove"
 requires-python = ">=3.11"
 
 [project.dependencies]
@@ -450,14 +450,14 @@ requests = ">=2.31"       # for Loki push + usage limit scraping
 dev = ["pytest", "pytest-cov", "ruff"]
 
 [project.scripts]
-trove-sync = "trove_sync.cli:main"
+trove = "trove.cli:main"
 ```
 
 No heavy frameworks. SQLite via stdlib `sqlite3`. SSH/rsync via subprocess. Click for CLI.
 
 ### Systemd Units
 
-**Timer** (`trove-sync-pull.timer`):
+**Timer** (`trove-pull.timer`):
 ```ini
 [Unit]
 Description=Trove Sync Pull Timer
@@ -470,25 +470,25 @@ Persistent=true
 WantedBy=timers.target
 ```
 
-**Pull service** (`trove-sync-pull.service`):
+**Pull service** (`trove-pull.service`):
 ```ini
 [Unit]
 Description=Trove Sync Pull
 
 [Service]
 Type=oneshot
-ExecStart=%h/.local/bin/trove-sync pull
+ExecStart=%h/.local/bin/trove pull
 Environment=HOME=%h
 ```
 
-**Metrics service** (`trove-sync-metrics.service`):
+**Metrics service** (`trove-metrics.service`):
 ```ini
 [Unit]
 Description=Trove Sync Metrics Server
 
 [Service]
 Type=simple
-ExecStart=%h/.local/bin/trove-sync serve
+ExecStart=%h/.local/bin/trove serve
 Restart=on-failure
 Environment=HOME=%h
 
@@ -512,16 +512,16 @@ WantedBy=default.target
 
 ### Verification
 
-1. `trove-sync init` -- creates ~/.trove-sync/ and DB with correct schema
+1. `trove init` -- creates ~/.trove/ and DB with correct schema
 2. `sqlite3 :memory: < schema.sql` -- all DDL is valid
-3. `trove-sync ingest` -- parses local ~/.claude/projects/, verify with `sqlite3 ~/.trove-sync/db/trove-sync.db "SELECT COUNT(*) FROM messages"`
-4. `trove-sync search "test"` -- returns results with snippets
-5. `trove-sync pull` -- rsyncs from configured remotes, ingests, fetches ccusage
-6. `trove-sync resume` -- shows recent sessions with correct resume commands and slugs
-7. `trove-sync stats` -- shows usage summary matching ccusage output
-8. `trove-sync profile export test` -- creates valid tar.gz bundle
-9. `trove-sync profile import --dry-run test.trove-profile.tar.gz` -- shows preview
-10. `trove-sync serve` -- curl localhost:8000/metrics returns Prometheus format
-11. `trove-sync install-systemd` -- timer and services start successfully
+3. `trove ingest` -- parses local ~/.claude/projects/, verify with `sqlite3 ~/.trove/db/trove.db "SELECT COUNT(*) FROM messages"`
+4. `trove search "test"` -- returns results with snippets
+5. `trove pull` -- rsyncs from configured remotes, ingests, fetches ccusage
+6. `trove resume` -- shows recent sessions with correct resume commands and slugs
+7. `trove stats` -- shows usage summary matching ccusage output
+8. `trove profile export test` -- creates valid tar.gz bundle
+9. `trove profile import --dry-run test.trove-profile.tar.gz` -- shows preview
+10. `trove serve` -- curl localhost:8000/metrics returns Prometheus format
+11. `trove install-systemd` -- timer and services start successfully
 12. Grafana dashboards load and show data from Prometheus/Loki
 13. `grep -c entry_point DESIGN.md` returns 0 (all renamed to entrypoint)

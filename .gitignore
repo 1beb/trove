@@ -8,3 +8,10 @@ build/
 *.db
 .ruff_cache/
 site/
+# Generated snapshot reports (contain personal data)
+site-docs/snapshots/technical-identity.md
+site-docs/snapshots/pain-points.md
+site-docs/snapshots/opportunity-space.md
+site-docs/snapshots/productivity-profile.md
+site-docs/snapshots/daily-digest.md
+site-docs/snapshots/cross-disciplinary.md

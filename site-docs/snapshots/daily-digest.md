@@ -1,7 +1,7 @@
 # Daily Digest
 
 !!! note "Not yet generated"
-    Run `trove-sync routine run daily-digest --agent claude` to generate this report.
+    Run `trove routine run daily-digest --agent claude` to generate this report.
 
 ## What this snapshot covers
 
