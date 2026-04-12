@@ -47,10 +47,25 @@ def run_snapshot(
     start = time.time()
     snapshot_fn = SNAPSHOTS[name]
     result = snapshot_fn(conn)
+
+    # Inject pre-computed cross-cutting insights into every prompt
+    from .connections import detect_all, format_insights
+    insights = detect_all(conn)
+    insights_md = format_insights(insights)
     extraction_time = time.time() - start
     conn.close()
 
     prompt = result["prompt"]
+    if insights:
+        prompt += (
+            "\n\n---\n\n"
+            "## Pre-Computed Cross-Cutting Insights\n\n"
+            "The following patterns were detected automatically from the raw data. "
+            "These are connections the user would not notice themselves. "
+            "Integrate these into your analysis where relevant -- they are evidence-based, "
+            "not speculation.\n\n"
+            f"{insights_md}"
+        )
     output_path = Path(result["output_path"])
     data_summary = result["data_summary"]
 

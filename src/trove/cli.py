@@ -426,6 +426,28 @@ def clusters(clusters: int, min_size: int, fmt: str) -> None:
 
 
 @main.command()
+@click.option("--format", "fmt", type=click.Choice(["table", "json"]), default="table")
+@click.option("--limit", "-l", default=20, type=int, help="Max insights")
+def insights(fmt: str, limit: int) -> None:
+    """Detect cross-cutting patterns and surprising connections in your data."""
+    from .routines.connections import detect_all, format_insights
+
+    cfg = load_config()
+    conn = get_connection(cfg.db_path)
+    results = detect_all(conn)[:limit]
+    conn.close()
+
+    if not results:
+        click.echo("No insights detected. Run 'trove pull' and 'trove ingest' first.")
+        return
+
+    if fmt == "json":
+        click.echo(json.dumps(results, indent=2))
+    else:
+        click.echo(format_insights(results))
+
+
+@main.command()
 def usage() -> None:
     """Capture a usage limit snapshot."""
     click.echo("Usage limit scraping is not yet implemented.")
