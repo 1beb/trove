@@ -108,7 +108,7 @@ def _sync_remote_machine(config: Config, machine: Machine, conn) -> dict:
 
     Returns a stats dict for this machine.
     """
-    claude_dir = config.sync.claude_dir
+    claude_dir = machine.claude_dir or config.sync.claude_dir
     remote_prefix = f"{machine.user}@{machine.host}"
     ingest_base = config.ingest_dir / machine.name
 

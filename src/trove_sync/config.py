@@ -18,6 +18,7 @@ class Machine:
     name: str
     user: str
     host: str
+    claude_dir: str | None = None  # per-machine override; falls back to sync.claude_dir
 
 
 @dataclass
@@ -88,7 +89,10 @@ def load_config(trove_dir: Path | None = None) -> Config:
     search_raw = raw.get("search", {})
 
     machines = [
-        Machine(name=m["name"], user=m["user"], host=m["host"])
+        Machine(
+            name=m["name"], user=m["user"], host=m["host"],
+            claude_dir=m.get("claude_dir"),
+        )
         for m in raw.get("machines", [])
     ]
 

@@ -84,22 +84,25 @@ def ingest() -> None:
 @main.command()
 def pull() -> None:
     """Pull data from all remote machines and ingest."""
-    from .sync import pull_all
+    from .sync import pull as do_pull
 
     cfg = load_config()
-    conn = init_db(cfg.db_path)
+    summary = do_pull(cfg)
 
-    results = pull_all(cfg, conn)
-    conn.close()
-
-    for machine, result in results.items():
-        if "error" in result:
-            click.echo(f"  {machine}: ERROR - {result['error']}", err=True)
+    for machine, stats in summary.get("machines", {}).items():
+        if "error" in stats:
+            click.echo(f"  {machine}: ERROR - {stats['error']}", err=True)
         else:
             click.echo(
-                f"  {machine}: {result.get('messages', 0)} messages, "
-                f"{result.get('tool_calls', 0)} tool calls"
+                f"  {machine}: rsync={'ok' if stats.get('projects_rsync') else 'fail'}, "
+                f"ccusage={stats.get('ccusage_rows', 0)} rows"
             )
+
+    for machine, stats in summary.get("ingest", {}).items():
+        click.echo(
+            f"  {machine}: {stats.get('messages', 0)} messages, "
+            f"{stats.get('tool_calls', 0)} tool calls"
+        )
 
 
 @main.command()
