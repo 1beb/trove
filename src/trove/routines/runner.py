@@ -83,8 +83,15 @@ def run_snapshot(
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
     agent_prompt = (
-        f"{prompt}\n\n---\n"
-        f"Save your complete report as markdown. Be thorough and specific."
+        f"{prompt}\n\n---\n\n"
+        "## Instructions\n\n"
+        "Save your complete report as markdown. Be thorough and specific.\n\n"
+        "**IMPORTANT: Use web search to verify your recommendations.** When you suggest "
+        "a GitHub repo, search for it and confirm it exists with current stars/activity. "
+        "When you suggest a course, verify it's still available. When you name a paper, "
+        "confirm the title and authors. When you recommend a tool, check if it's maintained. "
+        "Do NOT hallucinate URLs, repos, or resources. If you can't verify something, "
+        "say so explicitly rather than inventing it."
     )
 
     cmd = _build_agent_command(agent, agent_prompt, agent_args)
@@ -165,6 +172,14 @@ def list_snapshots() -> list[dict]:
         "productivity-profile": "CLAUDE.md rules, delegation opportunities, cost analysis, efficiency patterns",
         "daily-digest": "Yesterday's work, unfinished threads, connections, today's suggestion",
         "cross-disciplinary": "Ideas from outside your expertise: adjacent fields, distant fields, humanities, experiments",
+        "decision-audit": "The 5 worst decisions, anti-patterns, hidden costs, decision rules",
+        "unfinished-business": "Deferred tasks, abandoned projects, implicit TODOs, priority stack",
+        "knowledge-graph": "Entity extraction, relationship map, knowledge domains, missing connections",
+        "serendipity": "Unexpected connections between projects, meta-patterns, collision experiments",
+        "mentorship": "10 commandments, toolkit wisdom, process advice, letter from future self",
+        "energy-map": "Energy sources vs drains, flow indicators, career signal, optimal routine",
+        "collaboration-fingerprint": "Interaction archetype, trust level, feedback style, AI config recommendations",
+        "solution-landscape": "Existing solutions for your problems: repos, papers, products, people to follow",
     }
     return [
         {"name": name, "description": descriptions.get(name, "")}

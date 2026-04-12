@@ -1,5 +1,5 @@
-site_name: Trove Sync
-site_description: Personal knowledge synthesis from AI coding conversations
+site_name: Trove
+site_description: Your AI conversations are a treasure trove
 docs_dir: site-docs
 theme:
   name: material
@@ -25,6 +25,7 @@ theme:
 
 nav:
   - Home: index.md
+  - Routines: routines.md
   - Snapshots:
     - Technical Identity: snapshots/technical-identity.md
     - Pain Points: snapshots/pain-points.md
