@@ -1,18 +1,6 @@
-# Trove Sync
+# Trove
 
-Personal knowledge synthesis from AI coding conversations.
-
-## Overview
-
-| Metric | Value |
-|--------|-------|
-| **Total Messages** | 46,756 |
-| **Sessions** | 196 |
-| **Machines** | 5 |
-| **Tool Calls** | 16,022 |
-| **Embeddings** | 12,713 |
-| **Corrections Detected** | 393 |
-| **Frustration Events** | 93 |
+Your AI coding conversations are a treasure trove. Trove captures, indexes, and synthesizes all of it.
 
 ## Snapshots
 
