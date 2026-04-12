@@ -25,13 +25,27 @@ theme:
 
 nav:
   - Home: index.md
-  - Routines: routines.md
-  - Snapshots:
-    - Technical Identity: snapshots/technical-identity.md
-    - Pain Points: snapshots/pain-points.md
-    - Opportunity Space: snapshots/opportunity-space.md
-    - Productivity Profile: snapshots/productivity-profile.md
-    - Daily Digest: snapshots/daily-digest.md
+  - Routines:
+    - Overview: routines.md
+    - Self-Knowledge:
+      - Technical Identity: routines/technical-identity.md
+      - Collaboration Fingerprint: routines/collaboration-fingerprint.md
+      - Energy Map: routines/energy-map.md
+    - Learning:
+      - Opportunity Space: routines/opportunity-space.md
+      - Cross-Disciplinary: routines/cross-disciplinary.md
+      - Knowledge Graph: routines/knowledge-graph.md
+      - Mentorship: routines/mentorship.md
+    - Problems:
+      - Pain Points: routines/pain-points.md
+      - Decision Audit: routines/decision-audit.md
+      - Solution Landscape: routines/solution-landscape.md
+    - Productivity:
+      - Productivity Profile: routines/productivity-profile.md
+      - Unfinished Business: routines/unfinished-business.md
+      - Daily Digest: routines/daily-digest.md
+    - Discovery:
+      - Serendipity: routines/serendipity.md
   - Design: design.md
 
 markdown_extensions:
