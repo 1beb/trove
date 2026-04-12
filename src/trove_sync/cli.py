@@ -387,6 +387,71 @@ def serve(port: int | None) -> None:
     serve_metrics(cfg.db_path, port=serve_port)
 
 
+@main.group()
+def routine() -> None:
+    """Run meta-cognition routines and snapshots."""
+
+
+@routine.command("list")
+def routine_list() -> None:
+    """List available snapshots."""
+    from .routines.runner import list_snapshots
+
+    for s in list_snapshots():
+        click.echo(f"  {s['name']:<25} {s['description']}")
+
+
+@routine.command("run")
+@click.argument("name")
+@click.option("--agent", default="claude", help="Agent to use: claude, opencode, or binary path")
+@click.option("--dry-run", is_flag=True, help="Print prompt without running agent")
+@click.option("--prompt-only", is_flag=True, help="Output just the prompt (for piping)")
+def routine_run(name: str, agent: str, dry_run: bool, prompt_only: bool) -> None:
+    """Run a snapshot routine."""
+    from .routines.runner import run_snapshot
+
+    if prompt_only:
+        # Just extract data and print the prompt
+        result = run_snapshot(name, dry_run=True)
+        click.echo(result.report)
+        return
+
+    result = run_snapshot(name, agent=agent, dry_run=dry_run)
+
+    if dry_run:
+        click.echo(f"--- Prompt for '{name}' ({len(result.report)} chars) ---")
+        click.echo(result.report)
+        click.echo(f"\n--- Metrics ---")
+        for k, v in result.metrics.items():
+            click.echo(f"  {k}: {v}")
+    else:
+        click.echo(result.report)
+        click.echo(f"\n--- Metrics ---", err=True)
+        for k, v in result.metrics.items():
+            click.echo(f"  {k}: {v}", err=True)
+
+
+@routine.command("all")
+@click.option("--agent", default="claude", help="Agent to use")
+@click.option("--dry-run", is_flag=True, help="Print prompts without running")
+def routine_all(agent: str, dry_run: bool) -> None:
+    """Run all snapshot routines."""
+    from .routines.runner import list_snapshots, run_snapshot
+
+    for s in list_snapshots():
+        click.echo(f"\n{'=' * 60}", err=True)
+        click.echo(f"Running: {s['name']}", err=True)
+        click.echo(f"{'=' * 60}", err=True)
+
+        result = run_snapshot(s["name"], agent=agent, dry_run=dry_run)
+
+        if dry_run:
+            click.echo(f"  Metrics: {result.metrics}")
+        else:
+            for k, v in result.metrics.items():
+                click.echo(f"  {k}: {v}", err=True)
+
+
 @main.command("install-systemd")
 def install_systemd() -> None:
     """Install systemd timer and service units."""

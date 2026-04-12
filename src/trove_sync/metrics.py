@@ -57,6 +57,40 @@ def create_metrics() -> dict:
             "Message count by entrypoint",
             ["entrypoint", "machine"],
         ),
+        "routine_last_run": Gauge(
+            "trove_sync_routine_last_run",
+            "Timestamp of last routine run",
+            ["routine"],
+        ),
+        "routine_extraction_seconds": Gauge(
+            "trove_sync_routine_extraction_seconds",
+            "Data extraction time for routine",
+            ["routine"],
+        ),
+        "routine_agent_seconds": Gauge(
+            "trove_sync_routine_agent_seconds",
+            "Agent execution time for routine",
+            ["routine"],
+        ),
+        "routine_report_length": Gauge(
+            "trove_sync_routine_report_length",
+            "Report length in characters",
+            ["routine"],
+        ),
+        "corrections_total": Gauge(
+            "trove_sync_corrections_total",
+            "Total user corrections/pushback",
+            ["machine"],
+        ),
+        "frustration_events_total": Gauge(
+            "trove_sync_frustration_events_total",
+            "Total frustration events detected",
+            ["machine"],
+        ),
+        "embeddings_total": Gauge(
+            "trove_sync_embeddings_total",
+            "Total messages with embeddings",
+        ),
     }
 
 
@@ -181,6 +215,41 @@ def update_metrics(conn: sqlite3.Connection, metrics: dict) -> None:
         metrics["messages_by_entrypoint"].labels(
             entrypoint=row["entrypoint"], machine=row["machine"]
         ).set(row["cnt"] or 0)
+
+    # Corrections per machine
+    rows = conn.execute("""
+        SELECT s.machine, COUNT(*) AS cnt
+        FROM messages m
+        JOIN sessions s ON m.session_id = s.id
+        WHERE m.role = 'user' AND m.content IS NOT NULL
+          AND length(m.content) < 500
+          AND (m.content LIKE '%no,%' OR m.content LIKE '%wrong%'
+               OR m.content LIKE '%don''t%' OR m.content LIKE '%stop%'
+               OR m.content LIKE '%actually%' OR m.content LIKE '%instead%'
+               OR m.content LIKE '%that''s not%' OR m.content LIKE '%why did you%')
+        GROUP BY s.machine
+    """).fetchall()
+    for row in rows:
+        metrics["corrections_total"].labels(machine=row["machine"]).set(row["cnt"])
+
+    # Frustration events per machine
+    rows = conn.execute("""
+        SELECT s.machine, COUNT(*) AS cnt
+        FROM messages m
+        JOIN sessions s ON m.session_id = s.id
+        WHERE m.role = 'user' AND m.content IS NOT NULL
+          AND length(m.content) < 300
+          AND (m.content LIKE '%wrong%' OR m.content LIKE '%ugh%'
+               OR m.content LIKE '%just do%' OR m.content LIKE '%come on%'
+               OR m.content LIKE '%that''s wrong%' OR m.content LIKE '%how many times%')
+        GROUP BY s.machine
+    """).fetchall()
+    for row in rows:
+        metrics["frustration_events_total"].labels(machine=row["machine"]).set(row["cnt"])
+
+    # Embeddings total
+    row = conn.execute("SELECT COUNT(*) AS cnt FROM message_embeddings").fetchone()
+    metrics["embeddings_total"].set(row["cnt"] or 0)
 
 
 def serve_metrics(db_path: str | Path, port: int = 8000, update_interval: int = 60) -> None:

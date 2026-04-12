@@ -1,0 +1,156 @@
+"""Routine runner: extracts data, builds prompt, runs via claude/opencode, saves report."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+from ..config import load_config
+from ..db import get_connection, init_db
+from ..loki import log_sync_event
+from . import REPORTS_DIR, RoutineResult
+from .snapshots import SNAPSHOTS
+
+
+def run_snapshot(
+    name: str,
+    agent: str = "claude",
+    agent_args: list[str] | None = None,
+    dry_run: bool = False,
+) -> RoutineResult:
+    """Run a snapshot routine.
+
+    Args:
+        name: Snapshot name (e.g., "technical-identity")
+        agent: "claude" or "opencode" or path to agent binary
+        agent_args: Additional args to pass to the agent
+        dry_run: If True, print the prompt but don't run the agent
+
+    Returns:
+        RoutineResult with report content and metrics
+    """
+    if name not in SNAPSHOTS:
+        available = ", ".join(sorted(SNAPSHOTS.keys()))
+        return RoutineResult(
+            name=name,
+            report=f"Unknown snapshot: {name}. Available: {available}",
+            metrics={"error": 1},
+        )
+
+    cfg = load_config()
+    conn = init_db(cfg.db_path)
+
+    # Extract data and build prompt
+    start = time.time()
+    snapshot_fn = SNAPSHOTS[name]
+    result = snapshot_fn(conn)
+    extraction_time = time.time() - start
+    conn.close()
+
+    prompt = result["prompt"]
+    output_path = Path(result["output_path"])
+    data_summary = result["data_summary"]
+
+    if dry_run:
+        return RoutineResult(
+            name=name,
+            report=prompt,
+            metrics={
+                "extraction_seconds": round(extraction_time, 2),
+                **{f"data_{k}": v for k, v in data_summary.items()},
+            },
+        )
+
+    # Run the agent
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+
+    agent_prompt = (
+        f"{prompt}\n\n---\n"
+        f"Save your complete report as markdown. Be thorough and specific."
+    )
+
+    cmd = _build_agent_command(agent, agent_prompt, agent_args)
+
+    print(f"Running {name} via {agent}...", file=sys.stderr)
+    agent_start = time.time()
+
+    try:
+        proc = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            timeout=600,  # 10 min max
+        )
+        agent_time = time.time() - agent_start
+        report = proc.stdout or proc.stderr or "No output from agent"
+    except subprocess.TimeoutExpired:
+        agent_time = time.time() - agent_start
+        report = "Agent timed out after 600 seconds"
+    except FileNotFoundError:
+        agent_time = 0
+        report = f"Agent binary not found: {agent}"
+
+    # Save report
+    output_path.write_text(report)
+    print(f"Report saved to {output_path}", file=sys.stderr)
+
+    # Build metrics
+    metrics = {
+        "extraction_seconds": round(extraction_time, 2),
+        "agent_seconds": round(agent_time, 2),
+        "report_length": len(report),
+        **{f"data_{k}": v for k, v in data_summary.items()},
+    }
+
+    # Push to Loki if configured
+    loki_url = cfg.observability.loki_url
+    if loki_url:
+        log_sync_event(loki_url, cfg.self_name or "local", "routine_complete", {
+            "routine": name,
+            "metrics": metrics,
+        })
+
+    return RoutineResult(
+        name=name,
+        report=report,
+        metrics=metrics,
+        artifacts={output_path.name: report},
+    )
+
+
+def _build_agent_command(
+    agent: str,
+    prompt: str,
+    extra_args: list[str] | None = None,
+) -> list[str]:
+    """Build the command to run an agent with a prompt."""
+    if agent == "claude":
+        cmd = ["claude", "-p", prompt, "--output-format", "text"]
+    elif agent == "opencode":
+        cmd = ["opencode", "-p", prompt]
+    else:
+        # Custom agent binary
+        cmd = [agent, "-p", prompt]
+
+    if extra_args:
+        cmd.extend(extra_args)
+
+    return cmd
+
+
+def list_snapshots() -> list[dict]:
+    """List available snapshots with descriptions."""
+    descriptions = {
+        "technical-identity": "Engineering temperament, knowledge topology, AI collaboration style, personality traits",
+        "pain-points": "Frustration tracker, recurring struggles, assumption audit, CLAUDE.md recommendations",
+        "opportunity-space": "Knowledge gaps, solution landscape, stalled ambitions, cross-pollination",
+        "productivity-profile": "CLAUDE.md rules, delegation opportunities, cost analysis, efficiency patterns",
+        "daily-digest": "Yesterday's work, unfinished threads, connections, today's suggestion",
+    }
+    return [
+        {"name": name, "description": descriptions.get(name, "")}
+        for name in sorted(SNAPSHOTS.keys())
+    ]
