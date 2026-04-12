@@ -1,5 +1,5 @@
 [Unit]
-Description=Trove Sync Pull Timer
+Description=Trove Pull Timer
 
 [Timer]
 OnCalendar=*:0/15

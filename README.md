@@ -1,58 +1,98 @@
-# trove-sync
+# trove
 
-Centralize, index, and analyze AI coding assistant data across machines.
+Your AI coding conversations are a treasure trove of knowledge -- decisions made, problems solved, corrections given, patterns discovered. Trove captures, indexes, and synthesizes all of it across every machine you work on.
 
-trove-sync pulls conversation data from multiple machines via SSH/rsync, indexes it in SQLite with full-text search, and exposes Prometheus metrics for Grafana dashboards. V1 targets Claude Code's `~/.claude/` data format, with OpenCode support planned.
+Trove pulls conversation data from multiple machines via SSH/rsync, indexes it in SQLite with full-text and semantic search, runs meta-cognition routines that analyze your work patterns, and exposes Prometheus metrics for Grafana dashboards. V1 targets Claude Code's `~/.claude/` data format, with OpenCode support planned.
 
-## Features
+## What Can Trove Do?
 
-- **Sync** conversations across machines via SSH/rsync (append-only, incremental)
-- **Search** all conversations with FTS5 full-text search, filters, and snippet highlighting
-- **Resume** sessions from any machine with the exact command to continue
-- **Track usage** via ccusage integration (tokens, cost, model breakdown)
-- **Export/import profiles** (settings, plugins, hooks) as shareable bundles
-- **Prometheus metrics** for sessions, tokens, tool calls, cache hit ratio, and more
-- **Loki log push** for sync events and errors
-- **Grafana dashboards** for usage overview, session analytics, sync health, and plan value tracking
+### Search & Discovery
+- **"What did I do last week?"** -- `trove search "rsync" --after 2026-04-01`
+- **"Find that conversation where I set up Whisper"** -- `trove semantic "whisper TTS setup on rstudio"`
+- **"Which projects have I worked on?"** -- `trove resume --limit 50`
+- **"What tools do I use most?"** -- check the Prometheus metrics or `trove stats`
+
+### Cross-Device Continuity
+- **"Continue where I left off"** -- `trove resume` shows exact `claude --resume` commands, including SSH commands for sessions on other machines
+- **"Sync my conversations"** -- `trove pull` rsyncs conversations from all your machines into one searchable database
+- **"What was I doing on ygfw16?"** -- `trove search "docker" --machine ygfw16`
+
+### Self-Knowledge
+- **"What kind of engineer am I?"** -- `trove routine run technical-identity` produces a personality profile from your conversation data
+- **"What frustrates me about AI?"** -- `trove routine run pain-points` categorizes every correction and frustration event
+- **"What am I missing?"** -- `trove routine run opportunity-space` identifies knowledge gaps with specific courses and resources
+- **"Am I productive?"** -- `trove routine run productivity-profile` analyzes token waste, boilerplate ratio, and automation opportunities
+- **"What should I learn from a completely different field?"** -- `trove routine run cross-disciplinary` suggests ideas from outside your expertise bubble
+- **"What should I know today?"** -- `trove routine run daily-digest` summarizes yesterday, surfaces connections, suggests next steps
+
+### Configuration Sharing
+- **"Share my Claude setup"** -- `trove profile export mysetup` bundles settings, plugins, and hooks into a portable archive
+- **"Use someone else's setup"** -- `trove profile import colleague.trove-profile.tar.gz`
+- **"What would change?"** -- `trove profile diff their-setup.trove-profile.tar.gz`
+
+### Observability
+- **"How much am I spending?"** -- `trove stats --weekly` shows cost breakdown per model
+- **"Grafana dashboards"** -- `trove serve` exposes 15+ Prometheus metrics (sessions, tokens, tool calls, cache ratio, frustration events)
+- **"What happened during sync?"** -- Loki log push for every sync event
+
+### Recovery & Preservation
+- **"Claude Code silently deletes conversations after 30 days"** -- Trove syncs them into SQLite before that happens
+- **"I lost 165 sessions"** -- `trove ingest-history` recovers sessions-index.json metadata and history.jsonl prompts
+- **"Never lose a conversation again"** -- set `cleanupPeriodDays: 99999` in `~/.claude/settings.json` and run `trove pull` on a cron
+
+### Topic Clustering
+- **"What topics do my conversations cover?"** -- `trove clusters` groups conversations by semantic similarity
+- **"Find conversations similar to this one"** -- `trove semantic "fraud detection pipeline"` finds related work across all machines
 
 ## Install
 
 ```bash
 pipx install .
 # or for development
-python -m venv .venv && source .venv/bin/activate && pip install -e ".[dev]"
+python -m venv .venv && source .venv/bin/activate && pip install -e ".[dev,embeddings]"
 ```
 
 ## Quick Start
 
 ```bash
-# Initialize (creates ~/.trove-sync/ with config and database)
-trove-sync init
+# Initialize (creates ~/.trove/ with config and database)
+trove init
 
 # Edit config to add your machines
-$EDITOR ~/.trove-sync/config.toml
+$EDITOR ~/.trove/config.toml
 
 # Ingest local Claude Code data
-trove-sync ingest
+trove ingest
+
+# Recover older conversations deleted by Claude Code's 30-day cleanup
+trove ingest-history
 
 # Search your conversations
-trove-sync search "docker compose"
-trove-sync search "authentication" --role assistant --after 2026-01-01
+trove search "docker compose"
+trove search "authentication" --role assistant --after 2026-01-01
+
+# Semantic search (requires Ollama with embedding model)
+trove embed --ollama http://your-ollama-host:11434
+trove semantic "how did I configure the sync daemon"
 
 # See recent sessions with resume commands
-trove-sync resume
+trove resume
 
 # Pull from all configured remote machines
-trove-sync pull
+trove pull
+
+# Run a meta-cognition routine
+trove routine list
+trove routine run technical-identity --agent claude
 
 # View usage stats
-trove-sync stats
-trove-sync stats --weekly
+trove stats
+trove stats --weekly
 ```
 
 ## Configuration
 
-After `trove-sync init`, edit `~/.trove-sync/config.toml`:
+After `trove init`, edit `~/.trove/config.toml`:
 
 ```toml
 [sync]
@@ -69,6 +109,10 @@ name = "laptop"
 user = "alice"
 host = "laptop.local"
 
+[embeddings]
+ollama_url = "http://localhost:11434"
+model = "qwen3-embedding:0.6b-fp16"
+
 [observability]
 metrics_port = 8000
 
@@ -77,102 +121,51 @@ default_limit = 20
 snippet_length = 200
 ```
 
-And `~/.trove-sync/.env` for machine-specific settings:
+And `~/.trove/.env` for machine-specific settings:
 
 ```bash
-TROVE_SYNC_SELF=desktop
-# TROVE_SYNC_LOKI_URL=http://loki-host:3100
+TROVE_SELF=desktop
+# TROVE_LOKI_URL=http://loki-host:3100
 ```
 
-## Commands
+## Routines
 
-| Command | Description |
-|---------|-------------|
-| `trove-sync init` | Create ~/.trove-sync/, database, and config |
-| `trove-sync ingest` | Parse local ~/.claude/ into SQLite |
-| `trove-sync pull` | Rsync from all remotes + ingest + fetch ccusage |
-| `trove-sync search "query"` | Full-text search with filters |
-| `trove-sync resume` | List recent sessions with resume commands |
-| `trove-sync stats` | Usage summary (daily/weekly/monthly) |
-| `trove-sync profile export NAME` | Export settings/plugins/hooks as a bundle |
-| `trove-sync profile import BUNDLE` | Import a profile bundle |
-| `trove-sync serve` | Start Prometheus metrics endpoint |
-| `trove-sync install-systemd` | Install systemd timer + service |
+Meta-cognition snapshots that analyze your complete conversation history:
 
-## Search Examples
+| Routine | What it produces |
+|---------|-----------------|
+| `technical-identity` | Engineering temperament, knowledge topology, AI collaboration style, personality traits |
+| `pain-points` | Frustration categories, recurring struggles, CLAUDE.md recommendations |
+| `opportunity-space` | Knowledge gaps, Coursera/edX courses, existing solutions, stalled ambitions |
+| `productivity-profile` | Delegation opportunities, cost analysis, boilerplate vs creative ratio |
+| `daily-digest` | Yesterday's summary, unfinished threads, connections, today's suggestion |
+| `cross-disciplinary` | Ideas from adjacent fields, distant fields, humanities, 30-day experiments |
 
 ```bash
-# Basic search
-trove-sync search "database migration"
+# List all routines
+trove routine list
 
-# Filter by machine, project, role, date
-trove-sync search "rsync" --machine laptop --role assistant
-trove-sync search "bug fix" --project myapp --after 2026-03-01
+# Run via claude
+trove routine run pain-points --agent claude
 
-# Output as JSON
-trove-sync search "docker" --format json
+# Pipe to any agent
+trove routine run opportunity-space --prompt-only | claude -p -
 
-# Just session IDs
-trove-sync search "authentication" --format sessions
-```
-
-## Profiles
-
-Share your Claude Code setup with others:
-
-```bash
-# Export your settings, plugins, and hooks
-trove-sync profile export mysetup
-
-# Preview what importing would change
-trove-sync profile import --dry-run mysetup.trove-profile.tar.gz
-
-# Import
-trove-sync profile import mysetup.trove-profile.tar.gz
-
-# Show diff
-trove-sync profile diff mysetup.trove-profile.tar.gz
-```
-
-Profiles include settings.json (minus permissions), CLAUDE.md, hooks, and plugin references. Permissions and credentials are never exported.
-
-## Observability
-
-trove-sync exposes Prometheus metrics on a configurable port:
-
-```bash
-trove-sync serve              # default :8000
-trove-sync serve --port 9090  # custom port
-```
-
-Metrics include:
-- `trove_sync_sessions_total{machine}`
-- `trove_sync_messages_total{machine, role}`
-- `trove_sync_tokens_total{machine, model, type}`
-- `trove_sync_tool_calls_total{tool_name, machine}`
-- `trove_sync_cache_hit_ratio{model, machine}`
-- `trove_sync_cost_usd_total{machine}`
-
-### Automated Sync
-
-```bash
-# Install systemd timer (runs every 15 min) + metrics service
-trove-sync install-systemd
-systemctl --user daemon-reload
-systemctl --user enable --now trove-sync-pull.timer
-systemctl --user enable --now trove-sync-metrics.service
+# Preview the data extraction without running an agent
+trove routine run technical-identity --dry-run
 ```
 
 ## Architecture
 
 - **Python 3.11+** with Click CLI
 - **SQLite** with FTS5 for full-text search, WAL mode
+- **Qwen3-Embedding-0.6B** via Ollama for semantic search and clustering
 - **rsync** over SSH for incremental sync (append-only JSONL)
 - **prometheus-client** for metrics
-- **requests** for Loki log push
+- **mkdocs-material** for report site
 
-Data directory: `~/.trove-sync/`
-Database: `~/.trove-sync/db/trove-sync.db`
+Data directory: `~/.trove/`
+Database: `~/.trove/db/trove.db`
 
 ## License
 

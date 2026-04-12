@@ -1,0 +1,49 @@
+site_name: Trove Sync
+site_description: Personal knowledge synthesis from AI coding conversations
+docs_dir: site-docs
+theme:
+  name: material
+  palette:
+    - scheme: slate
+      primary: deep purple
+      accent: amber
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+    - scheme: default
+      primary: deep purple
+      accent: amber
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+  features:
+    - navigation.instant
+    - navigation.sections
+    - navigation.expand
+    - search.highlight
+    - content.code.copy
+
+nav:
+  - Home: index.md
+  - Snapshots:
+    - Technical Identity: snapshots/technical-identity.md
+    - Pain Points: snapshots/pain-points.md
+    - Opportunity Space: snapshots/opportunity-space.md
+    - Productivity Profile: snapshots/productivity-profile.md
+    - Daily Digest: snapshots/daily-digest.md
+  - Design: design.md
+
+markdown_extensions:
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - admonition
+  - pymdownx.details
+  - tables
+  - toc:
+      permalink: true
+
+plugins:
+  - search

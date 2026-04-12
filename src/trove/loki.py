@@ -1,4 +1,4 @@
-"""Log push to Grafana Loki for trove-sync events."""
+"""Log push to Grafana Loki for trove events."""
 
 from __future__ import annotations
 
@@ -65,7 +65,7 @@ def log_sync_event(
         details: Arbitrary dict of event details, serialized as JSON in the log line.
     """
     labels = {
-        "job": "trove-sync",
+        "job": "trove",
         "machine": machine,
         "event_type": event_type,
     }

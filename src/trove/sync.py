@@ -8,9 +8,9 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from trove_sync.config import Config, Machine
-from trove_sync.db import get_connection
-from trove_sync.ingest import ingest_directory
+from trove.config import Config, Machine
+from trove.db import get_connection
+from trove.ingest import ingest_directory
 
 
 def _log(msg: str) -> None:
@@ -138,6 +138,14 @@ def _sync_remote_machine(config: Config, machine: Machine, conn) -> dict:
         stats["sessions_rsync"] = True
     else:
         _log(f"  rsync sessions failed: {result.stderr.strip()}")
+
+    # rsync history.jsonl (user prompt log, never pruned by Claude Code)
+    _log(f"  rsync history.jsonl from {machine.name}...")
+    result = _rsync(
+        f"{remote_prefix}:{claude_dir}/history.jsonl",
+        ingest_base,
+    )
+    stats["history_rsync"] = result.returncode == 0
 
     # Fetch ccusage data
     _log(f"  fetching ccusage from {machine.name}...")

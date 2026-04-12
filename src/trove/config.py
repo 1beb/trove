@@ -9,7 +9,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-TROVE_DIR = Path.home() / ".trove-sync"
+TROVE_DIR = Path.home() / ".trove"
 DEFAULT_CLAUDE_DIR = Path.home() / ".claude"
 
 
@@ -57,7 +57,7 @@ class Config:
 
     @property
     def db_path(self) -> Path:
-        return TROVE_DIR / "db" / "trove-sync.db"
+        return TROVE_DIR / "db" / "trove.db"
 
     @property
     def ingest_dir(self) -> Path:
@@ -98,11 +98,11 @@ def load_config(trove_dir: Path | None = None) -> Config:
 
     obs = ObservabilityConfig(
         metrics_port=obs_raw.get("metrics_port", 8000),
-        loki_url=os.environ.get("TROVE_SYNC_LOKI_URL", obs_raw.get("loki_url")),
+        loki_url=os.environ.get("TROVE_LOKI_URL", obs_raw.get("loki_url")),
     )
 
     return Config(
-        self_name=os.environ.get("TROVE_SYNC_SELF", ""),
+        self_name=os.environ.get("TROVE_SELF", ""),
         machines=machines,
         sync=SyncConfig(
             interval_minutes=sync_raw.get("interval_minutes", 15),

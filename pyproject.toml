@@ -3,7 +3,7 @@ requires = ["setuptools>=68.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "trove-sync"
+name = "trove"
 version = "0.1.0"
 description = "Centralize, index, and analyze AI coding assistant data across machines"
 requires-python = ">=3.11"
@@ -22,7 +22,7 @@ dev = ["pytest", "pytest-cov", "ruff"]
 embeddings = ["scikit-learn>=1.4"]
 
 [project.scripts]
-trove-sync = "trove_sync.cli:main"
+trove = "trove.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

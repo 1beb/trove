@@ -1,0 +1,7 @@
+[Unit]
+Description=Trove Pull
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/trove pull
+Environment=HOME=%h

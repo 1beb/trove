@@ -1,4 +1,4 @@
-"""CLI entrypoint for trove-sync."""
+"""CLI entrypoint for trove."""
 
 from __future__ import annotations
 
@@ -15,13 +15,13 @@ from .db import get_connection, init_db
 @click.group()
 @click.pass_context
 def main(ctx: click.Context) -> None:
-    """trove-sync: Centralize, index, and analyze AI coding assistant data."""
+    """trove: Centralize, index, and analyze AI coding assistant data."""
     ctx.ensure_object(dict)
 
 
 @main.command()
 def init() -> None:
-    """Initialize trove-sync: create directories, database, and config."""
+    """Initialize trove: create directories, database, and config."""
     config_dir = TROVE_DIR
     config_dir.mkdir(parents=True, exist_ok=True)
     (config_dir / "db").mkdir(exist_ok=True)
@@ -49,7 +49,7 @@ def init() -> None:
         import socket
 
         hostname = socket.gethostname()
-        env_dest.write_text(f"TROVE_SYNC_SELF={hostname}\n")
+        env_dest.write_text(f"TROVE_SELF={hostname}\n")
         click.echo(f"Created {env_dest} (self={hostname})")
 
     # Init database
@@ -57,7 +57,7 @@ def init() -> None:
     conn = init_db(cfg.db_path)
     conn.close()
     click.echo(f"Database initialized at {cfg.db_path}")
-    click.echo("\nEdit ~/.trove-sync/config.toml to add your machines.")
+    click.echo("\nEdit ~/.trove/config.toml to add your machines.")
 
 
 @main.command()
@@ -78,6 +78,63 @@ def ingest() -> None:
     click.echo(
         f"Done: {stats['messages']} messages, {stats['tool_calls']} tool calls, "
         f"{stats['tokens']} token records, {stats['files']} files"
+    )
+
+
+@main.command("ingest-history")
+def ingest_history() -> None:
+    """Ingest history.jsonl and sessions-index.json from all machines.
+
+    Recovers metadata from conversations that Claude Code's 30-day
+    cleanup deleted. Ingests from local machine and all synced remotes.
+    """
+    from .history import ingest_all_history
+
+    cfg = load_config()
+    conn = init_db(cfg.db_path)
+
+    total = {"history_entries": 0, "sessions_indexed": 0}
+
+    # Local machine
+    click.echo(f"Ingesting history from local ({cfg.self_name or 'local'})...")
+    stats = ingest_all_history(conn, cfg.sync.claude_path, cfg.self_name or "local")
+    total["history_entries"] += stats["history_entries"]
+    total["sessions_indexed"] += stats["sessions_indexed"]
+    click.echo(f"  {stats['history_entries']} history entries, {stats['sessions_indexed']} archived sessions")
+
+    # Synced remotes
+    if cfg.ingest_dir.exists():
+        for machine_dir in sorted(cfg.ingest_dir.iterdir()):
+            if not machine_dir.is_dir():
+                continue
+            machine_name = machine_dir.name
+            # history.jsonl is at the root of the synced dir
+            remote_claude = machine_dir
+            # But we need to check if projects/ is a subdir (our rsync layout)
+            # history.jsonl would need to be synced separately
+            history_path = machine_dir / "history.jsonl"
+            if history_path.exists():
+                from .history import ingest_history_jsonl
+                count = ingest_history_jsonl(conn, history_path, machine_name)
+                total["history_entries"] += count
+                click.echo(f"  {machine_name}: {count} history entries")
+
+            # sessions-index.json files are inside projects/*/
+            projects_dir = machine_dir / "projects"
+            if projects_dir.exists():
+                from .history import ingest_sessions_index
+                for project_dir in projects_dir.iterdir():
+                    if not project_dir.is_dir():
+                        continue
+                    index_path = project_dir / "sessions-index.json"
+                    if index_path.exists():
+                        count = ingest_sessions_index(conn, index_path, machine_name)
+                        total["sessions_indexed"] += count
+
+    conn.close()
+    click.echo(
+        f"\nDone: {total['history_entries']} history entries, "
+        f"{total['sessions_indexed']} archived sessions recovered"
     )
 
 
@@ -186,7 +243,7 @@ def stats(weekly: bool, monthly: bool, limits: bool, machine: str | None, limit:
         history = get_limit_history(conn, limit=limit)
         conn.close()
         if not history:
-            click.echo("No usage limit data. Run 'trove-sync usage' to capture a snapshot.")
+            click.echo("No usage limit data. Run 'trove usage' to capture a snapshot.")
             return
         for entry in history:
             click.echo(
@@ -200,7 +257,7 @@ def stats(weekly: bool, monthly: bool, limits: bool, machine: str | None, limit:
     conn.close()
 
     if not data:
-        click.echo("No usage data. Run 'trove-sync pull' to fetch ccusage data.")
+        click.echo("No usage data. Run 'trove pull' to fetch ccusage data.")
         return
 
     click.echo(format_stats(data, period))
@@ -308,7 +365,7 @@ def semantic(
     limit: int,
     fmt: str,
 ) -> None:
-    """Semantic search using embeddings (requires 'trove-sync embed' first)."""
+    """Semantic search using embeddings (requires 'trove embed' first)."""
     from .embed import DEFAULT_MODEL, DEFAULT_OLLAMA_URL, semantic_search
     from .search import format_results
 
@@ -325,7 +382,7 @@ def semantic(
     conn.close()
 
     if not results:
-        click.echo("No results. Run 'trove-sync embed' first, or check Ollama is running.")
+        click.echo("No results. Run 'trove embed' first, or check Ollama is running.")
         return
 
     if fmt == "json":
@@ -349,7 +406,7 @@ def clusters(clusters: int, min_size: int, fmt: str) -> None:
     conn.close()
 
     if not result:
-        click.echo("No clusters. Run 'trove-sync embed' first.")
+        click.echo("No clusters. Run 'trove embed' first.")
         return
 
     if result and "error" in result[0]:
@@ -463,15 +520,15 @@ def install_systemd() -> None:
         click.echo(f"Systemd unit files not found at {source_dir}", err=True)
         sys.exit(1)
 
-    for unit_file in source_dir.glob("trove-sync-*"):
+    for unit_file in source_dir.glob("trove-*"):
         dest = systemd_dir / unit_file.name
         dest.write_text(unit_file.read_text())
         click.echo(f"Installed {dest}")
 
     click.echo("\nRun these commands to enable:")
     click.echo("  systemctl --user daemon-reload")
-    click.echo("  systemctl --user enable --now trove-sync-pull.timer")
-    click.echo("  systemctl --user enable --now trove-sync-metrics.service")
+    click.echo("  systemctl --user enable --now trove-pull.timer")
+    click.echo("  systemctl --user enable --now trove-metrics.service")
 
 
 if __name__ == "__main__":

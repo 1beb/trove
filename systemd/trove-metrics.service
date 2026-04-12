@@ -1,9 +1,9 @@
 [Unit]
-Description=Trove Sync Metrics Server
+Description=Trove Metrics Server
 
 [Service]
 Type=simple
-ExecStart=%h/.local/bin/trove-sync serve
+ExecStart=%h/.local/bin/trove serve
 Restart=on-failure
 Environment=HOME=%h
 

@@ -439,6 +439,82 @@ Keep it concise -- this should be scannable in 2 minutes.
     }
 
 
+def snapshot_cross_disciplinary(conn: sqlite3.Connection) -> dict:
+    """Snapshot 6: Cross-Disciplinary Horizons
+
+    Suggests concepts, techniques, and frameworks from completely different
+    fields that could transform the user's approach to their work.
+    """
+    topics = get_user_topics(conn, min_length=80)
+    projects = get_projects_summary(conn)
+    sessions = get_session_summaries(conn)
+    tools = get_tool_usage_summary(conn)
+
+    tool_counts: dict[str, int] = {}
+    for t in tools:
+        tool_counts[t["tool_name"]] = tool_counts.get(t["tool_name"], 0) + t["count"]
+    top_tools = sorted(tool_counts.items(), key=lambda x: -x[1])[:15]
+
+    project_list = [
+        f"- {p['project']} ({p['session_count']} sessions, {p['total_messages']} messages)"
+        for p in projects[:20]
+    ]
+
+    prompt = f"""You are analyzing a developer's complete AI conversation history to recommend cross-disciplinary ideas from OUTSIDE their areas of expertise.
+
+## The User's World (based on {len(sessions)} sessions across {len(projects)} projects)
+
+### Projects
+{chr(10).join(project_list)}
+
+### Tools and technologies they use
+{chr(10).join(f'- {name}: {count} uses' for name, count in top_tools)}
+
+### Sample of what they work on (substantive messages)
+{chr(10).join(f'---{chr(10)}{t["content"][:400]}{chr(10)}project: {t["project"]}' for t in topics[:100])}
+
+## Your Task
+
+This person lives in a specific technical bubble. Your job is to pop it -- but productively. Find ideas from completely different disciplines that would genuinely transform how they think about their problems.
+
+Produce a **Cross-Disciplinary Horizons** report with these sections:
+
+1. **Their Bubble**: In 2-3 sentences, describe the intellectual world they currently inhabit. What assumptions, frameworks, and approaches define their thinking?
+
+2. **From Adjacent Fields** (3-5 suggestions): Ideas from fields that overlap with theirs but that they clearly haven't explored. For each:
+   - The field and specific concept
+   - Why it's relevant to their actual work (cite a specific project/problem)
+   - One concrete resource (book, course, paper, tool) -- prefer Coursera, edX, MIT OCW for courses
+   - What would change in their workflow if they adopted this
+
+3. **From Distant Fields** (3-5 suggestions): Ideas from fields that seem unrelated but contain powerful analogies or techniques. Think: ecology for distributed systems, game theory for fraud detection, linguistics for data modeling, behavioral economics for UX. For each:
+   - The field and specific concept
+   - The surprising connection to their work
+   - One accessible entry point (a talk, a popular book, a tool)
+   - A specific experiment they could try
+
+4. **From the Humanities** (2-3 suggestions): Philosophy, history, art, literature, or social science concepts that would deepen their thinking. Not "learn to code better" but "think differently about what you're building."
+
+5. **The Uncomfortable Suggestion**: One thing from a field they would probably dismiss or find irrelevant, but that would genuinely change their perspective if they engaged with it seriously. Explain why they'd resist it and why they should do it anyway.
+
+6. **A 30-Day Experiment**: Design a specific, low-commitment experiment that introduces one cross-disciplinary concept into their daily workflow. It should take <15 minutes/day and produce a measurable outcome.
+
+Be bold. Don't suggest things adjacent to their comfort zone. But every suggestion must connect back to their actual work -- no generic "broaden your horizons" advice.
+
+For courses, prefer Coursera, edX, MIT OCW, or Stanford Online. For books, prefer accessible popular science over textbooks. For talks, prefer TED or conference keynotes under 30 minutes.
+"""
+
+    return {
+        "prompt": prompt,
+        "output_path": str(REPORTS_DIR / f"{_today()}-cross-disciplinary.md"),
+        "data_summary": {
+            "topics_analyzed": len(topics),
+            "projects": len(projects),
+            "sessions": len(sessions),
+        },
+    }
+
+
 # Registry of all snapshots
 SNAPSHOTS = {
     "technical-identity": snapshot_technical_identity,
@@ -446,4 +522,5 @@ SNAPSHOTS = {
     "opportunity-space": snapshot_opportunity_space,
     "productivity-profile": snapshot_productivity_profile,
     "daily-digest": snapshot_daily_digest,
+    "cross-disciplinary": snapshot_cross_disciplinary,
 }

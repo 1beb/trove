@@ -1,7 +1,7 @@
 """Routines: agentic analysis of conversation data.
 
 Each routine:
-1. Queries the trove-sync SQLite DB for raw material
+1. Queries the trove SQLite DB for raw material
 2. Synthesizes findings (optionally via LLM)
 3. Produces an artifact (markdown report)
 4. Pushes metrics to Prometheus/Loki
@@ -12,7 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
-REPORTS_DIR = Path.home() / ".trove-sync" / "reports"
+REPORTS_DIR = Path.home() / ".trove" / "reports"
 
 
 @dataclass

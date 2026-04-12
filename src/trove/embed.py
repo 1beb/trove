@@ -242,7 +242,7 @@ def cluster_messages(
     try:
         from sklearn.cluster import KMeans
     except ImportError:
-        return [{"error": "scikit-learn required. Install with: pip install trove-sync[embeddings]"}]
+        return [{"error": "scikit-learn required. Install with: pip install trove[embeddings]"}]
 
     rows = conn.execute("""
         SELECT e.message_id, e.embedding, m.content, m.role, m.session_id,

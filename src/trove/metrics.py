@@ -1,4 +1,4 @@
-"""Prometheus metrics endpoint for trove-sync."""
+"""Prometheus metrics endpoint for trove."""
 
 from __future__ import annotations
 
@@ -13,82 +13,82 @@ def create_metrics() -> dict:
     """Create and return all Prometheus metric objects."""
     return {
         "sessions_total": Gauge(
-            "trove_sync_sessions_total",
+            "trove_sessions_total",
             "Total number of sessions",
             ["machine"],
         ),
         "messages_total": Gauge(
-            "trove_sync_messages_total",
+            "trove_messages_total",
             "Total number of messages",
             ["machine", "role"],
         ),
         "tokens_total": Gauge(
-            "trove_sync_tokens_total",
+            "trove_tokens_total",
             "Total number of tokens",
             ["machine", "model", "type"],
         ),
         "cost_usd_total": Gauge(
-            "trove_sync_cost_usd_total",
+            "trove_cost_usd_total",
             "Total cost in USD",
             ["machine"],
         ),
         "usage_weekly_pct": Gauge(
-            "trove_sync_usage_weekly_pct",
+            "trove_usage_weekly_pct",
             "Weekly usage percentage",
             ["machine"],
         ),
         "last_sync_timestamp": Gauge(
-            "trove_sync_last_sync_timestamp",
+            "trove_last_sync_timestamp",
             "Timestamp of last sync",
             ["machine"],
         ),
         "tool_calls_total": Gauge(
-            "trove_sync_tool_calls_total",
+            "trove_tool_calls_total",
             "Total tool calls by tool name",
             ["tool_name", "machine"],
         ),
         "cache_hit_ratio": Gauge(
-            "trove_sync_cache_hit_ratio",
+            "trove_cache_hit_ratio",
             "Cache hit ratio (cache_read / (input + cache_read + cache_creation))",
             ["model", "machine"],
         ),
         "messages_by_entrypoint": Gauge(
-            "trove_sync_messages_by_entrypoint",
+            "trove_messages_by_entrypoint",
             "Message count by entrypoint",
             ["entrypoint", "machine"],
         ),
         "routine_last_run": Gauge(
-            "trove_sync_routine_last_run",
+            "trove_routine_last_run",
             "Timestamp of last routine run",
             ["routine"],
         ),
         "routine_extraction_seconds": Gauge(
-            "trove_sync_routine_extraction_seconds",
+            "trove_routine_extraction_seconds",
             "Data extraction time for routine",
             ["routine"],
         ),
         "routine_agent_seconds": Gauge(
-            "trove_sync_routine_agent_seconds",
+            "trove_routine_agent_seconds",
             "Agent execution time for routine",
             ["routine"],
         ),
         "routine_report_length": Gauge(
-            "trove_sync_routine_report_length",
+            "trove_routine_report_length",
             "Report length in characters",
             ["routine"],
         ),
         "corrections_total": Gauge(
-            "trove_sync_corrections_total",
+            "trove_corrections_total",
             "Total user corrections/pushback",
             ["machine"],
         ),
         "frustration_events_total": Gauge(
-            "trove_sync_frustration_events_total",
+            "trove_frustration_events_total",
             "Total frustration events detected",
             ["machine"],
         ),
         "embeddings_total": Gauge(
-            "trove_sync_embeddings_total",
+            "trove_embeddings_total",
             "Total messages with embeddings",
         ),
     }

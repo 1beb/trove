@@ -149,6 +149,7 @@ def list_snapshots() -> list[dict]:
         "opportunity-space": "Knowledge gaps, solution landscape, stalled ambitions, cross-pollination",
         "productivity-profile": "CLAUDE.md rules, delegation opportunities, cost analysis, efficiency patterns",
         "daily-digest": "Yesterday's work, unfinished threads, connections, today's suggestion",
+        "cross-disciplinary": "Ideas from outside your expertise: adjacent fields, distant fields, humanities, experiments",
     }
     return [
         {"name": name, "description": descriptions.get(name, "")}

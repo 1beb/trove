@@ -1,7 +1,0 @@
-[Unit]
-Description=Trove Sync Pull
-
-[Service]
-Type=oneshot
-ExecStart=%h/.local/bin/trove-sync pull
-Environment=HOME=%h
