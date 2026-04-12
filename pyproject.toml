@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "trove-sync"
+version = "0.1.0"
+description = "Centralize, index, and analyze AI coding assistant data across machines"
+requires-python = ">=3.11"
+license = "MIT"
+
+dependencies = [
+    "click>=8.0",
+    "python-dotenv>=1.0",
+    "prometheus-client>=0.20",
+    "requests>=2.31",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "pytest-cov", "ruff"]
+
+[project.scripts]
+trove-sync = "trove_sync.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100

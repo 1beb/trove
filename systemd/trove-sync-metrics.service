@@ -1,0 +1,11 @@
+[Unit]
+Description=Trove Sync Metrics Server
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/trove-sync serve
+Restart=on-failure
+Environment=HOME=%h
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,15 @@
+[sync]
+interval_minutes = 15
+claude_dir = "~/.claude"
+
+# [[machines]]
+# name = "mymachine"
+# user = "myuser"
+# host = "mymachine.local"
+
+[observability]
+metrics_port = 8000
+
+[search]
+default_limit = 20
+snippet_length = 200

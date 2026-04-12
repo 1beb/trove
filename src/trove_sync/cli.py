@@ -1,0 +1,302 @@
+"""CLI entrypoint for trove-sync."""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import click
+
+from .config import TROVE_DIR, load_config
+from .db import get_connection, init_db
+
+
+@click.group()
+@click.pass_context
+def main(ctx: click.Context) -> None:
+    """trove-sync: Centralize, index, and analyze AI coding assistant data."""
+    ctx.ensure_object(dict)
+
+
+@main.command()
+def init() -> None:
+    """Initialize trove-sync: create directories, database, and config."""
+    config_dir = TROVE_DIR
+    config_dir.mkdir(parents=True, exist_ok=True)
+    (config_dir / "db").mkdir(exist_ok=True)
+    (config_dir / "ingest").mkdir(exist_ok=True)
+    (config_dir / "profiles").mkdir(exist_ok=True)
+
+    # Copy default config if not exists
+    toml_dest = config_dir / "config.toml"
+    if not toml_dest.exists():
+        default_toml = Path(__file__).parent.parent.parent / "config.toml"
+        if default_toml.exists():
+            toml_dest.write_text(default_toml.read_text())
+            click.echo(f"Created {toml_dest}")
+        else:
+            toml_dest.write_text(
+                '[sync]\ninterval_minutes = 15\nclaude_dir = "~/.claude"\n\n'
+                "[observability]\nmetrics_port = 8000\n\n"
+                "[search]\ndefault_limit = 20\nsnippet_length = 200\n"
+            )
+            click.echo(f"Created {toml_dest} with defaults")
+
+    # Create .env if not exists
+    env_dest = config_dir / ".env"
+    if not env_dest.exists():
+        import socket
+
+        hostname = socket.gethostname()
+        env_dest.write_text(f"TROVE_SYNC_SELF={hostname}\n")
+        click.echo(f"Created {env_dest} (self={hostname})")
+
+    # Init database
+    cfg = load_config(config_dir)
+    conn = init_db(cfg.db_path)
+    conn.close()
+    click.echo(f"Database initialized at {cfg.db_path}")
+    click.echo("\nEdit ~/.trove-sync/config.toml to add your machines.")
+
+
+@main.command()
+def ingest() -> None:
+    """Ingest local Claude Code data into SQLite."""
+    from .ingest import ingest_directory
+
+    cfg = load_config()
+    conn = init_db(cfg.db_path)
+
+    projects_dir = cfg.sync.claude_path / "projects"
+    sessions_dir = cfg.sync.claude_path / "sessions"
+
+    click.echo(f"Ingesting from {projects_dir}...")
+    stats = ingest_directory(conn, projects_dir, cfg.self_name or "local", sessions_dir)
+    conn.close()
+
+    click.echo(
+        f"Done: {stats['messages']} messages, {stats['tool_calls']} tool calls, "
+        f"{stats['tokens']} token records, {stats['files']} files"
+    )
+
+
+@main.command()
+def pull() -> None:
+    """Pull data from all remote machines and ingest."""
+    from .sync import pull_all
+
+    cfg = load_config()
+    conn = init_db(cfg.db_path)
+
+    results = pull_all(cfg, conn)
+    conn.close()
+
+    for machine, result in results.items():
+        if "error" in result:
+            click.echo(f"  {machine}: ERROR - {result['error']}", err=True)
+        else:
+            click.echo(
+                f"  {machine}: {result.get('messages', 0)} messages, "
+                f"{result.get('tool_calls', 0)} tool calls"
+            )
+
+
+@main.command()
+@click.argument("query")
+@click.option("--machine", "-m", help="Filter by machine name")
+@click.option("--project", "-p", help="Filter by project path")
+@click.option("--role", "-r", help="Filter by role (user/assistant)")
+@click.option("--after", help="Filter after date (YYYY-MM-DD)")
+@click.option("--before", help="Filter before date (YYYY-MM-DD)")
+@click.option("--limit", "-l", default=None, type=int, help="Max results")
+@click.option("--format", "fmt", type=click.Choice(["table", "json", "sessions"]), default="table")
+def search(
+    query: str,
+    machine: str | None,
+    project: str | None,
+    role: str | None,
+    after: str | None,
+    before: str | None,
+    limit: int | None,
+    fmt: str,
+) -> None:
+    """Search conversations using full-text search."""
+    from .search import format_results, search as do_search
+
+    cfg = load_config()
+    conn = get_connection(cfg.db_path)
+
+    results = do_search(
+        conn,
+        query,
+        machine=machine,
+        project=project,
+        role=role,
+        after=after,
+        before=before,
+        limit=limit or cfg.search.default_limit,
+    )
+    conn.close()
+
+    if fmt == "json":
+        click.echo(json.dumps(results, indent=2))
+    else:
+        click.echo(format_results(results, fmt))
+
+
+@main.command()
+@click.option("--machine", "-m", help="Filter by machine name")
+@click.option("--search", "search_term", help="Filter by content")
+@click.option("--limit", "-l", default=10, type=int, help="Max sessions to show")
+def resume(machine: str | None, search_term: str | None, limit: int) -> None:
+    """List recent sessions with resume commands."""
+    from .sessions import format_resume, list_sessions
+
+    cfg = load_config()
+    conn = get_connection(cfg.db_path)
+
+    sessions = list_sessions(conn, machine=machine, limit=limit, search_term=search_term)
+    conn.close()
+
+    if not sessions:
+        click.echo("No sessions found.")
+        return
+
+    click.echo(format_resume(sessions, cfg.self_name, cfg.machines))
+
+
+@main.command()
+@click.option("--weekly", is_flag=True, help="Weekly aggregation")
+@click.option("--monthly", is_flag=True, help="Monthly aggregation")
+@click.option("--limits", is_flag=True, help="Show usage limit history")
+@click.option("--machine", "-m", help="Filter by machine name")
+@click.option("--limit", "-l", default=30, type=int)
+def stats(weekly: bool, monthly: bool, limits: bool, machine: str | None, limit: int) -> None:
+    """Show usage statistics."""
+    from .usage import format_stats, get_limit_history, get_usage_stats
+
+    cfg = load_config()
+    conn = get_connection(cfg.db_path)
+
+    if limits:
+        history = get_limit_history(conn, limit=limit)
+        conn.close()
+        if not history:
+            click.echo("No usage limit data. Run 'trove-sync usage' to capture a snapshot.")
+            return
+        for entry in history:
+            click.echo(
+                f"  {entry['date']}  plan={entry['plan']}  "
+                f"weekly={entry['weekly_pct']:.1f}%  tier={entry['rate_limit_tier']}"
+            )
+        return
+
+    period = "monthly" if monthly else "weekly" if weekly else "daily"
+    data = get_usage_stats(conn, period=period, machine=machine, limit=limit)
+    conn.close()
+
+    if not data:
+        click.echo("No usage data. Run 'trove-sync pull' to fetch ccusage data.")
+        return
+
+    click.echo(format_stats(data, period))
+
+
+@main.group()
+def profile() -> None:
+    """Manage configuration profiles."""
+
+
+@profile.command("export")
+@click.argument("name")
+@click.option("--output", "-o", type=click.Path(), help="Output directory")
+def profile_export(name: str, output: str | None) -> None:
+    """Export current settings/plugins/hooks as a profile bundle."""
+    from .profiles import export_profile
+
+    cfg = load_config()
+    output_dir = Path(output) if output else cfg.trove_dir / "profiles"
+    path = export_profile(name, output_dir=output_dir)
+    click.echo(f"Profile exported to {path}")
+
+
+@profile.command("import")
+@click.argument("bundle", type=click.Path(exists=True))
+@click.option("--dry-run", is_flag=True, help="Preview changes without applying")
+def profile_import(bundle: str, dry_run: bool) -> None:
+    """Import a profile bundle."""
+    from .profiles import import_profile
+
+    result = import_profile(Path(bundle), dry_run=dry_run)
+
+    if dry_run:
+        click.echo("Dry run - changes that would be made:")
+        for key, changes in result.items():
+            if changes:
+                click.echo(f"\n  {key}:")
+                if isinstance(changes, list):
+                    for c in changes:
+                        click.echo(f"    - {c}")
+                elif isinstance(changes, dict):
+                    for k, v in changes.items():
+                        click.echo(f"    {k}: {v}")
+    else:
+        click.echo("Profile imported.")
+        for key, changes in result.items():
+            if changes:
+                click.echo(f"  {key}: {changes}")
+
+
+@profile.command("diff")
+@click.argument("bundle", type=click.Path(exists=True))
+def profile_diff(bundle: str) -> None:
+    """Show differences between a profile bundle and current setup."""
+    from .profiles import diff_profile
+
+    click.echo(diff_profile(Path(bundle)))
+
+
+@main.command()
+def usage() -> None:
+    """Capture a usage limit snapshot."""
+    click.echo("Usage limit scraping is not yet implemented.")
+    click.echo("This will be developed after reverse-engineering the /usage API.")
+
+
+@main.command()
+@click.option("--port", "-p", default=None, type=int, help="Port to serve on")
+def serve(port: int | None) -> None:
+    """Start Prometheus metrics endpoint."""
+    from .metrics import serve_metrics
+
+    cfg = load_config()
+    serve_port = port or cfg.observability.metrics_port
+    click.echo(f"Serving metrics on :{serve_port}")
+    serve_metrics(cfg.db_path, port=serve_port)
+
+
+@main.command("install-systemd")
+def install_systemd() -> None:
+    """Install systemd timer and service units."""
+    systemd_dir = Path.home() / ".config" / "systemd" / "user"
+    systemd_dir.mkdir(parents=True, exist_ok=True)
+
+    source_dir = Path(__file__).parent.parent.parent / "systemd"
+    if not source_dir.exists():
+        click.echo(f"Systemd unit files not found at {source_dir}", err=True)
+        sys.exit(1)
+
+    for unit_file in source_dir.glob("trove-sync-*"):
+        dest = systemd_dir / unit_file.name
+        dest.write_text(unit_file.read_text())
+        click.echo(f"Installed {dest}")
+
+    click.echo("\nRun these commands to enable:")
+    click.echo("  systemctl --user daemon-reload")
+    click.echo("  systemctl --user enable --now trove-sync-pull.timer")
+    click.echo("  systemctl --user enable --now trove-sync-metrics.service")
+
+
+if __name__ == "__main__":
+    main()
