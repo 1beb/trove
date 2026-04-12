@@ -19,7 +19,7 @@ def push_log(
 
     Args:
         loki_url: Base Loki URL (e.g. "http://localhost:3100").
-        labels: Stream labels dict (e.g. {"job": "trove", "machine": "primary"}).
+        labels: Stream labels dict (e.g. {"job": "trove", "machine": "desktop"}).
         message: The log line content.
         timestamp: Unix timestamp in nanoseconds. Defaults to current time.
     """

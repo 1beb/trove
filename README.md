@@ -15,7 +15,7 @@ Trove pulls conversation data from multiple machines via SSH/rsync, indexes it i
 ### Cross-Device Continuity
 - **"Continue where I left off"** -- `trove resume` shows exact `claude --resume` commands, including SSH commands for sessions on other machines
 - **"Sync my conversations"** -- `trove pull` rsyncs conversations from all your machines into one searchable database
-- **"What was I doing on ygfw16?"** -- `trove search "docker" --machine ygfw16`
+- **"What was I doing on my laptop?"** -- `trove search "docker" --machine laptop`
 
 ### Self-Knowledge
 - **"What kind of engineer am I?"** -- `trove routine run technical-identity` produces a personality profile from your conversation data

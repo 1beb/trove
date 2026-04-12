@@ -55,7 +55,7 @@ def extract_content(message: dict) -> tuple[str, list[dict]]:
 def decode_project_dir(encoded: str) -> str:
     """Decode a Claude Code encoded directory name back to a path.
 
-    e.g., '-home-b-projects-foo' -> '/home/b/projects/foo'
+    e.g., '-home-alice-projects-foo' -> '/home/alice/projects/foo'
 
     Caveat: ambiguous for paths with real dashes. We store both forms.
     """
