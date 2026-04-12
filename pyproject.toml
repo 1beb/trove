@@ -14,10 +14,12 @@ dependencies = [
     "python-dotenv>=1.0",
     "prometheus-client>=0.20",
     "requests>=2.31",
+    "numpy>=1.26",
 ]
 
 [project.optional-dependencies]
 dev = ["pytest", "pytest-cov", "ruff"]
+embeddings = ["scikit-learn>=1.4"]
 
 [project.scripts]
 trove-sync = "trove_sync.cli:main"

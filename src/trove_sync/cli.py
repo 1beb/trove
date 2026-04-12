@@ -258,6 +258,114 @@ def profile_diff(bundle: str) -> None:
 
 
 @main.command()
+@click.option("--model", default=None, help="Ollama model name")
+@click.option("--ollama", "ollama_url", default=None, help="Ollama API URL")
+@click.option("--limit", "-l", default=None, type=int, help="Max messages to embed")
+def embed(model: str | None, ollama_url: str | None, limit: int | None) -> None:
+    """Generate embeddings for messages via Ollama."""
+    from .embed import DEFAULT_MODEL, DEFAULT_OLLAMA_URL, embed_messages
+
+    cfg = load_config()
+    conn = init_db(cfg.db_path)
+
+    model = model or DEFAULT_MODEL
+    ollama_url = ollama_url or DEFAULT_OLLAMA_URL
+
+    click.echo(f"Embedding with {model} via {ollama_url}...")
+    stats = embed_messages(conn, model=model, ollama_url=ollama_url, limit=limit)
+    conn.close()
+
+    if "error" in stats:
+        click.echo(f"Error: {stats['error']}", err=True)
+        return
+
+    click.echo(
+        f"Done: {stats['embedded']}/{stats['total']} embedded, "
+        f"{stats['failed']} failed, {stats['seconds']}s "
+        f"({stats.get('dims', '?')}d vectors)"
+    )
+
+
+@main.command()
+@click.argument("query")
+@click.option("--model", default=None, help="Ollama model name")
+@click.option("--ollama", "ollama_url", default=None, help="Ollama API URL")
+@click.option("--machine", "-m", help="Filter by machine name")
+@click.option("--project", "-p", help="Filter by project path")
+@click.option("--role", "-r", help="Filter by role (user/assistant)")
+@click.option("--limit", "-l", default=10, type=int, help="Max results")
+@click.option("--format", "fmt", type=click.Choice(["table", "json"]), default="table")
+def semantic(
+    query: str,
+    model: str | None,
+    ollama_url: str | None,
+    machine: str | None,
+    project: str | None,
+    role: str | None,
+    limit: int,
+    fmt: str,
+) -> None:
+    """Semantic search using embeddings (requires 'trove-sync embed' first)."""
+    from .embed import DEFAULT_MODEL, DEFAULT_OLLAMA_URL, semantic_search
+    from .search import format_results
+
+    cfg = load_config()
+    conn = get_connection(cfg.db_path)
+
+    model = model or DEFAULT_MODEL
+    ollama_url = ollama_url or DEFAULT_OLLAMA_URL
+
+    results = semantic_search(
+        conn, query, model=model, ollama_url=ollama_url,
+        machine=machine, project=project, role=role, limit=limit,
+    )
+    conn.close()
+
+    if not results:
+        click.echo("No results. Run 'trove-sync embed' first, or check Ollama is running.")
+        return
+
+    if fmt == "json":
+        click.echo(json.dumps(results, indent=2))
+    else:
+        click.echo(format_results(results, "table"))
+
+
+@main.command()
+@click.option("--clusters", "-n", default=10, type=int, help="Number of clusters")
+@click.option("--min-size", default=3, type=int, help="Min messages per cluster")
+@click.option("--format", "fmt", type=click.Choice(["table", "json"]), default="table")
+def clusters(clusters: int, min_size: int, fmt: str) -> None:
+    """Cluster conversations by topic using embeddings."""
+    from .embed import cluster_messages
+
+    cfg = load_config()
+    conn = get_connection(cfg.db_path)
+
+    result = cluster_messages(conn, n_clusters=clusters, min_cluster_size=min_size)
+    conn.close()
+
+    if not result:
+        click.echo("No clusters. Run 'trove-sync embed' first.")
+        return
+
+    if result and "error" in result[0]:
+        click.echo(f"Error: {result[0]['error']}", err=True)
+        return
+
+    if fmt == "json":
+        click.echo(json.dumps(result, indent=2))
+        return
+
+    for c in result:
+        click.echo(f"\n--- {c['label']} ({c['size']} messages, {c['sessions']} sessions) ---")
+        for rep in c["representative"]:
+            role = rep["role"]
+            snippet = rep["snippet"].replace("\n", " ").strip()
+            click.echo(f"  [{role}] {snippet}")
+
+
+@main.command()
 def usage() -> None:
     """Capture a usage limit snapshot."""
     click.echo("Usage limit scraping is not yet implemented.")
