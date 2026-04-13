@@ -82,6 +82,17 @@ def run_snapshot(
     # Run the agent
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
+    # Inject personal_bent if configured
+    if cfg.personal_bent:
+        prompt += (
+            "\n\n---\n\n"
+            "## Personal Lens\n\n"
+            "The user has requested that all analysis be framed through this lens:\n\n"
+            f"> {cfg.personal_bent}\n\n"
+            "Apply this perspective throughout your report. Every section should "
+            "connect back to this framing where relevant."
+        )
+
     agent_prompt = (
         f"{prompt}\n\n---\n\n"
         "## Instructions\n\n"

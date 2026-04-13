@@ -6,43 +6,32 @@ Trove pulls conversation data from multiple machines via SSH/rsync, indexes it i
 
 ## What Can Trove Do?
 
-### Search & Discovery
-- **"What did I do last week?"** -- `trove search "rsync" --after 2026-04-01`
-- **"Find that conversation where I set up Whisper"** -- `trove semantic "whisper TTS setup on rstudio"`
-- **"Which projects have I worked on?"** -- `trove resume --limit 50`
-- **"What tools do I use most?"** -- check the Prometheus metrics or `trove stats`
-
-### Cross-Device Continuity
-- **"Continue where I left off"** -- `trove resume` shows exact `claude --resume` commands, including SSH commands for sessions on other machines
-- **"Sync my conversations"** -- `trove pull` rsyncs conversations from all your machines into one searchable database
-- **"What was I doing on my laptop?"** -- `trove search "docker" --machine laptop`
-
-### Self-Knowledge
-- **"What kind of engineer am I?"** -- `trove routine run technical-identity` produces a personality profile from your conversation data
-- **"What frustrates me about AI?"** -- `trove routine run pain-points` categorizes every correction and frustration event
-- **"What am I missing?"** -- `trove routine run opportunity-space` identifies knowledge gaps with specific courses and resources
-- **"Am I productive?"** -- `trove routine run productivity-profile` analyzes token waste, boilerplate ratio, and automation opportunities
-- **"What should I learn from a completely different field?"** -- `trove routine run cross-disciplinary` suggests ideas from outside your expertise bubble
-- **"What should I know today?"** -- `trove routine run daily-digest` summarizes yesterday, surfaces connections, suggests next steps
-
-### Configuration Sharing
-- **"Share my Claude setup"** -- `trove profile export mysetup` bundles settings, plugins, and hooks into a portable archive
-- **"Use someone else's setup"** -- `trove profile import colleague.trove-profile.tar.gz`
-- **"What would change?"** -- `trove profile diff their-setup.trove-profile.tar.gz`
-
-### Observability
-- **"How much am I spending?"** -- `trove stats --weekly` shows cost breakdown per model
-- **"Grafana dashboards"** -- `trove serve` exposes 15+ Prometheus metrics (sessions, tokens, tool calls, cache ratio, frustration events)
-- **"What happened during sync?"** -- Loki log push for every sync event
-
-### Recovery & Preservation
-- **"Claude Code silently deletes conversations after 30 days"** -- Trove syncs them into SQLite before that happens
-- **"I lost 165 sessions"** -- `trove ingest-history` recovers sessions-index.json metadata and history.jsonl prompts
-- **"Never lose a conversation again"** -- set `cleanupPeriodDays: 99999` in `~/.claude/settings.json` and run `trove pull` on a cron
-
-### Topic Clustering
-- **"What topics do my conversations cover?"** -- `trove clusters` groups conversations by semantic similarity
-- **"Find conversations similar to this one"** -- `trove semantic "fraud detection pipeline"` finds related work across all machines
+| Category | Question | Command |
+|----------|----------|---------|
+| Search & Discovery | What did I do last week? | `trove search "rsync" --after 2026-04-01` |
+| | Find that conversation where I set up Whisper | `trove semantic "whisper TTS setup on rstudio"` |
+| | Which projects have I worked on? | `trove resume --limit 50` |
+| | What tools do I use most? | `trove stats` or Prometheus metrics |
+| Cross-Device Continuity | Continue where I left off | `trove resume` shows exact `claude --resume` commands, including SSH for remote sessions |
+| | Sync my conversations | `trove pull` rsyncs from all machines into one database |
+| | What was I doing on my laptop? | `trove search "docker" --machine laptop` |
+| Self-Knowledge | What kind of engineer am I? | `trove routine run technical-identity` |
+| | What frustrates me about AI? | `trove routine run pain-points` |
+| | What am I missing? | `trove routine run opportunity-space` |
+| | Am I productive? | `trove routine run productivity-profile` |
+| | What should I learn from another field? | `trove routine run cross-disciplinary` |
+| | What should I know today? | `trove routine run daily-digest` |
+| Configuration Sharing | Share my Claude setup | `trove profile export mysetup` |
+| | Use someone else's setup | `trove profile import colleague.trove-profile.tar.gz` |
+| | What would change? | `trove profile diff their-setup.trove-profile.tar.gz` |
+| Observability | How much am I spending? | `trove stats --weekly` |
+| | Grafana dashboards | `trove serve` exposes 15+ Prometheus metrics |
+| | What happened during sync? | Loki log push for every sync event |
+| Recovery & Preservation | Claude Code deletes conversations after 30 days | `trove pull` syncs them into SQLite first |
+| | I lost 165 sessions | `trove ingest-history` recovers from sessions-index.json and history.jsonl |
+| | Never lose a conversation again | Set `cleanupPeriodDays: 99999` and run `trove pull` on a cron |
+| Topic Clustering | What topics do my conversations cover? | `trove clusters` groups by semantic similarity |
+| | Find conversations similar to this one | `trove semantic "fraud detection pipeline"` |
 
 ## Install
 

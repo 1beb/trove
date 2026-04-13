@@ -46,6 +46,7 @@ class SearchConfig:
 @dataclass
 class Config:
     self_name: str = ""
+    personal_bent: str = ""
     machines: list[Machine] = field(default_factory=list)
     sync: SyncConfig = field(default_factory=SyncConfig)
     observability: ObservabilityConfig = field(default_factory=ObservabilityConfig)
@@ -103,6 +104,7 @@ def load_config(trove_dir: Path | None = None) -> Config:
 
     return Config(
         self_name=os.environ.get("TROVE_SELF", ""),
+        personal_bent=os.environ.get("TROVE_PERSONAL_BENT", ""),
         machines=machines,
         sync=SyncConfig(
             interval_minutes=sync_raw.get("interval_minutes", 15),
